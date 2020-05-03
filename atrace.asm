@@ -1,0 +1,204 @@
+format ELF64 executable 3
+
+include "utils.inc"
+
+; syscall(%rdi, %rsi, %rdx, %r10, %r8, %r9)
+
+segment readable executable
+entry $										; entrypoint is current address
+	pop rcx									; argc into rcx
+	cmp rcx, 2								; argc must be at least two for the self program arg0 and target arg1
+	jl usage								; print usage message and exit(1) if not
+
+	add rsp, 8								; skips arg0
+	mov r13, rsp							; save argv[1..] to r13
+	pop r15									; gets arg1 into r15 (used later by execve syscall)
+
+fork:
+	mov rax, SYS_FORK
+	syscall
+
+	mov r12, rax							; save child pid in r12
+	cmp rax, 0
+
+	jb failed_fork
+	jz child
+	jnz parent
+
+child:
+	mov rdi, PTRACE_TRACEME
+	xor rsi, rsi
+	xor rdx, rdx
+	xor r10, r10
+	mov rax, SYS_PTRACE
+	syscall									; ptrace(PTRACE_TRACEME, 0, NULL, NULL)
+
+	xor rdx, rdx
+	mov rsi, r13							; argv[1..] from r13 to rsi
+	mov rdi, r15							; arg1 from r15 to rdi
+	mov rax, SYS_EXECVE
+	syscall									; execve(path, argv[], NULL)
+	jmp exit
+
+parent:
+	mov rdi, r12
+	lea rsi, [status]
+	xor rdx, rdx
+	xor r10, r10
+	mov rax, SYS_WAIT4						
+	syscall									; wait(status)
+
+	xor r14, r14							; initializing syscall counter in r14
+	mov r15, 1
+
+traceLoop:
+	cmp r15, 0
+	jg .displaySyscall
+	jl .continue
+
+	.displaySyscall:
+		mov rdi, PTRACE_GETREGS
+		mov rsi, r12
+		xor rdx, rdx
+		lea r10, [regs]
+		mov rax, SYS_PTRACE
+		syscall								; ptrace(PTRACE_GETREGS, pid, NULL, regs)
+
+	 	lea r8, [syscallMap]
+	 	mov r9, [regs.orig_rax]
+		mov rbx, [r8 + r9 * 8]				; TODO make it better, prettier, etc
+		mov rdx, r9
+
+		lea rsi, [syscallMsg2]
+		lea rdi, [outBuf]
+		push r12
+    	call sprintf
+		pop r12
+
+ lea rdi, [outBuf]
+    call strlen
+    mov rdx, rax
+    lea rsi, [outBuf]
+    call print
+
+	lea rdi, [outBuf]
+	call clearMem
+
+		; lea rsi, [syscallMsg]
+		; mov rdx, syscallLen
+		; call print
+
+		; mov rax, [regs.orig_rax]
+		; lea rsi, [itoaBuf]
+		; call itoa
+		; call strlen
+	
+		; lea rsi, [itoaBuf]
+		; mov rdx, rax
+		; call print
+
+		; lea rsi, [space]
+		; mov rdx, 1
+		; call print
+
+	 	; lea r8, [syscallMap]
+	 	; mov r9, [regs.orig_rax]
+		; mov rdi, [r8 + r9 * 8]				; TODO make it better, prettier, etc
+		; call strlen
+		; mov rsi, rdi
+		; mov rdx, rax 
+		; call print
+
+		; lea rsi, [newline]
+		; mov rdx, 1
+		; call print
+
+		inc r14								; increment syscall counter
+		
+	.continue:
+		mov rdi, PTRACE_SYSCALL
+		mov rsi, r12
+		xor rdx, rdx
+		xor r10, r10
+		mov rax, SYS_PTRACE
+		syscall								; ptrace(PTRACE_SYSCALL, pid, NULL, NULL)
+	
+		mov rdi, r12
+		lea rsi, [status]
+		xor rdx, rdx
+		xor r10, r10
+		mov rax, SYS_WAIT4						
+		syscall								; wait(status)
+
+		neg r15
+		cmp [status], 1407
+		je traceLoop
+
+summary:
+	; lea rsi, [summaryMsg]
+	; mov rdx, summaryLen
+	; call print
+
+		mov rdx, r14
+		lea rsi, [summaryMsg2]
+		lea rdi, [outBuf]
+    	call sprintf
+
+ lea rdi, [outBuf]
+    call strlen
+    mov rdx, rax
+    lea rsi, [outBuf]
+    call print
+	; mov rax, r14
+	; lea rdi, [itoaBuf]
+	; call itoa
+	; call strlen
+
+	; lea rsi, [itoaBuf]
+	; mov rdx, rax
+	; mov byte [rsi + rax - 1], 10			; adding \n to end of string
+	; call print
+
+	xor rdi, rdi ; exit(0)
+	jmp exit
+
+failed_fork:
+	lea rsi, [forkErrorMsg]
+	mov rdx, forkErrorLen
+	call print
+
+	mov rdi, 1 ; exit(1)
+	jmp exit
+
+usage:
+	lea rsi, [usageMsg]
+	mov rdx, usageLen
+	call print
+
+	mov rdi, 1 ; exit(1)
+
+exit:
+	mov rax, SYS_EXIT
+	syscall
+
+segment readable
+usageMsg		db "Usage: atrace <path_to_elf_file>", 10, 0
+usageLen		= $ - usageMsg
+forkErrorMsg	db "Fork failed!", 10, 0
+forkErrorLen	= $ - forkErrorMsg
+syscallMsg		db "Syscall detected: "
+syscallLen	 	= $ - syscallMsg
+syscallMsg2		db "Syscall detected: %d (%s)", 0xa, 0
+syscallLen2		= $ - syscallMsg2
+summaryMsg		db "Total syscalls: ", 0
+summaryMsg2		db "Total syscalls: %d", 0xa, 0
+summaryLen		= $ - summaryMsg
+
+segment readable writeable
+regs		REGS
+status		rq 1
+space		db 0x20
+newline		db 0xa
+itoaBuf		db 256 dup 0
+outBuf		db 256 dup 0
+include "syscalls.inc"
