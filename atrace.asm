@@ -15,18 +15,18 @@ entry $										; entrypoint is current address
 	pop r15									; gets arg1 into r15 (used later by execve syscall)
 
 fork:
-	mov rax, SYS_FORK
-	syscall
+	mov rax, SYS_FORK						; creating child process, rax contains child pid
+	syscall									; fork(void)
 
 	mov r12, rax							; save child pid in r12
-	cmp rax, 0
-
-	jb failed_fork
-	jz child
-	jnz parent
+	
+	cmp rax, 0								; checking what to do based on fork result
+	jb failed_fork							; if rax < 0, fork failed, deal with it
+	jz child								; if rax = 0, we are the child process
+	jnz parent								; if rax != 0, we are the parent process
 
 child:
-	mov rdi, PTRACE_TRACEME
+	mov rdi, PTRACE_TRACEME					; indicate that this process is to be traced by its parent
 	xor rsi, rsi
 	xor rdx, rdx
 	xor r10, r10
@@ -38,6 +38,7 @@ child:
 	mov rdi, r15							; arg1 from r15 to rdi
 	mov rax, SYS_EXECVE
 	syscall									; execve(path, argv[], NULL)
+	
 	jmp exit
 
 parent:
@@ -131,33 +132,33 @@ traceLoop:
 		syscall								; wait(status)
 
 		neg r15
-		cmp [status], 1407
+		cmp [status], 1407		; TODO: while (WIFSTOPPED(wait_val) && WSTOPSIG(wait_val) == SIGTRAP) ?
 		je traceLoop
 
 summary:
-	; lea rsi, [summaryMsg]
-	; mov rdx, summaryLen
-	; call print
+	lea rsi, [summaryMsg]
+	mov rdx, summaryLen
+	call print
 
-		mov rdx, r14
-		lea rsi, [summaryMsg2]
-		lea rdi, [outBuf]
-    	call sprintf
+		; mov rdx, r14
+		; lea rsi, [summaryMsg2]
+		; lea rdi, [outBuf]
+    	; call sprintf
 
- lea rdi, [outBuf]
-    call strlen
-    mov rdx, rax
-    lea rsi, [outBuf]
-    call print
-	; mov rax, r14
-	; lea rdi, [itoaBuf]
-	; call itoa
-	; call strlen
+;  lea rdi, [outBuf]
+;     call strlen
+;     mov rdx, rax
+;     lea rsi, [outBuf]
+;     call print
+	mov rax, r14
+	lea rdi, [itoaBuf]
+	call itoa
+	call strlen
 
-	; lea rsi, [itoaBuf]
-	; mov rdx, rax
-	; mov byte [rsi + rax - 1], 10			; adding \n to end of string
-	; call print
+	lea rsi, [itoaBuf]
+	mov rdx, rax
+	mov byte [rsi + rax - 1], 10			; adding \n to end of string
+	call print
 
 	xor rdi, rdi ; exit(0)
 	jmp exit
@@ -193,6 +194,7 @@ syscallLen2		= $ - syscallMsg2
 summaryMsg		db "Total syscalls: ", 0
 summaryMsg2		db "Total syscalls: %d", 0xa, 0
 summaryLen		= $ - summaryMsg
+include "syscalls.inc"
 
 segment readable writeable
 regs		REGS
@@ -201,4 +203,4 @@ space		db 0x20
 newline		db 0xa
 itoaBuf		db 256 dup 0
 outBuf		db 256 dup 0
-include "syscalls.inc"
+; include "syscalls.inc"
