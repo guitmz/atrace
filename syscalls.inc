@@ -1,3 +1,5 @@
+; syscall names for Linux x64
+sys_unknown:                db "sys_unknown", 0x00
 sys_read:                   db "sys_read", 0x00
 sys_write:                  db "sys_write", 0x00
 sys_open:                   db "sys_open", 0x00
@@ -346,6 +348,7 @@ sys_fspick:                 db "sys_fspick", 0x00
 sys_pidfd_open:             db "sys_pidfd_open", 0x00
 sys_clone3:                 db "sys_clone3", 0x00
 
+; syscall name table, indexed by syscall number
 syscallMap:
     dq sys_read
     dq sys_write
@@ -682,6 +685,8 @@ syscallMap:
     dq sys_statx
     dq sys_io_pgetevents
     dq sys_rseq
+    ; syscall numbers 335 to 423 are reserved
+    times 89 dq sys_unknown
     dq sys_pidfd_send_signal
     dq sys_io_uring_setup
     dq sys_io_uring_enter
@@ -694,4 +699,6 @@ syscallMap:
     dq sys_fspick
     dq sys_pidfd_open
     dq sys_clone3
-    
+
+syscallCount = ($ - syscallMap) / 8
+
