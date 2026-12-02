@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install fasm
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y fasm
+
+      - name: Build
+        run: fasm atrace.asm atrace
+
+      - name: Smoke test
+        run: |
+          ./atrace /bin/true > out.txt
+          grep -q "Total syscalls" out.txt
+
+      - name: Upload binary
+        uses: actions/upload-artifact@v7
+        with:
+          name: atrace
+          path: atrace
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download binary
+        uses: actions/download-artifact@v8
+        with:
+          name: atrace
+
+      - name: Create release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: atrace
+          generate_release_notes: true
