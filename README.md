@@ -1,16 +1,16 @@
 # atrace
 
-A small strace like syscall tracer for Linux x64 written in flat assembler.
+A small tracer for Linux x64 written in Flat Assembler.
 
 ## Build
 
 Install fasm and run
 
-    fasm atrace.asm atrace
+    $ fasm atrace.asm atrace
 
 ## Usage
 
-    ./atrace /bin/true
+    $ ./atrace /bin/true
     Syscall detected: 59 (sys_execve)
     Syscall detected: 262 (sys_newfstatat)
     Syscall detected: 257 (sys_openat)
@@ -43,8 +43,9 @@ Install fasm and run
     Syscall detected: 318 (sys_getrandom)
     Total syscalls: 30
 
-atrace forks, runs the target under ptrace and prints each system call number and name. When the target exits it prints the total number of system calls.
+`atrace` forks, runs the target under ptrace and prints each system call number and name. When the target exits it prints the total number of system calls.
 
 ## Limits
 
-This is a proof of concept for learning/demonstration. It traces a single process, does not follow forks, does not decode arguments or return values, and shows syscalls newer than clone3 as unknown. I wrote this in 2020 and never released it until now so the syscall list was never updated either (I might update it with data from https://api.syscall.sh but it should't be needed). It only handles syscall stops, a signal delivered to the target will likely end the tracing early.
+This is a proof of concept for learning/demonstration. It traces a single process, does not follow forks, does not decode arguments or return values, and shows syscalls newer than clone3 as unknown. I wrote this in 2020 and never released it until now so the syscall list was never updated either (I might update it with data from https://api.syscall.sh but it shouldn't be needed). 
+It only handles syscall stops, a signal delivered to the target will likely end the tracing early.
