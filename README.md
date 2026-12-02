@@ -49,6 +49,8 @@ Run the tool passing the path of the ELF to trace as argument
 
 This is a proof of concept for learning/demonstration. It traces a single process, does not follow forks, does not decode arguments or return values, and shows syscalls newer than `clone3` as unknown.
 
-I wrote this in 2020 and never released it until now so the syscall list was never updated either. I might update it with data from https://api.syscall.sh but it shouldn't be needed.
+I wrote this in 2020 and never released it until now so the syscall list was never updated either. I might update it with data from https://api.syscall.sh but it shouldn't be needed. 
+
+For a more usable syscall tracer, check https://github.com/guitmz/x9 instead.
 
 It only handles syscall stops, a signal delivered to the target will likely end the tracing early.
