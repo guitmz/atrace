@@ -78,10 +78,9 @@ print:
 ; Converts numbers to string (adapted from https://board.flatassembler.net/topic.php?p=178500)
 ; RSI = address of buffer to store converted result
 ; RDX = bytes to convert to string
-; shortcut, 16 bit values only, extend if counts pass 65535
 itoa:
 	push rbx                                        ; saving rbx
-	mov ax, dx                                      ; load numerator into ax
+	mov rax, rdx                                    ; load numerator into rax
 	xor rcx, rcx                                    ; byte buffer index
 	mov rbx, 10                                     ; denominator
 
@@ -145,13 +144,11 @@ sprintf:
 	jmp exit                                        ; exit in case of unknown formatting option (not 's' and not 'd')
 
 .fmtStr:
-	mov r12b, [rbx]                                 ; move byte from user input byte to r12
-	mov [rdi], r12b                                 ; move byte from r12 to destination str buffer
-	inc rbx                                         ; advance user input buffer by 1
-	inc rdi                                         ; advance destination buffer by 1
-	cmp byte [rbx], 0                               ; check for null terminator
-	jne .fmtStr                                     ; if not null, continue formatting this string
-	inc rsi                                         ; if null, advance source buffer by 1
+	push rsi                                        ; save the format pointer
+	mov rsi, rbx                                    ; copy the string argument
+	call copySrc
+	pop rsi                                         ; restore the format pointer
+	inc rsi                                         ; skip the format letter
 	jmp .fmtLoop                                    ; go back to the original formatting loop
 
 .fmtInt:
@@ -162,20 +159,9 @@ sprintf:
 	call copySrc
 	pop rsi                                         ; restore the format pointer
 
-	push rdi                                        ; save the output pointer
-	lea rdi, [itoaBuf]                              ; buffer to clear
-	call clearMem
-	pop rdi                                         ; restore the output pointer
-
 	inc rsi                                         ; skip the format letter
 	jmp .fmtLoop
 
 .done:
-	ret
-
-; rdi = buffer, clears 256 bytes
-clearMem:
-	mov rcx, 256                                    ; buffer size
-	xor rax, rax                                    ; fill byte
-	rep stosb                                       ; clear
+	mov byte [rdi], 0                               ; null terminate the output
 	ret
