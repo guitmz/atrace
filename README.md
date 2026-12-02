@@ -41,7 +41,8 @@ Run the tool passing the path of the ELF to trace as argument
     Syscall detected: 10 (sys_mprotect)
     Syscall detected: 302 (sys_prlimit64)
     Syscall detected: 318 (sys_getrandom)
-    Total syscalls: 30
+    Syscall detected: 231 (sys_exit_group)
+    Total syscalls: 31
 
 `atrace` forks, runs the target under ptrace and prints each system call number and name. When the target exits it prints the total number of system calls.
 

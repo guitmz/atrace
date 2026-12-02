@@ -24,8 +24,8 @@ fork:
 	syscall                                         ; fork(void)
 
 	mov r12, rax                                    ; save child pid in r12
-	cmp rax, 0                                      ; checking what to do based on fork result
-	jb failed_fork                                  ; if rax < 0, fork failed, deal with it
+	test rax, rax                                   ; checking what to do based on fork result
+	js failed_fork                                  ; if rax < 0, fork failed, deal with it
 	jz child                                        ; if rax = 0, we are the child process
 	jnz parent                                      ; if rax != 0, we are the parent process
 
@@ -59,7 +59,8 @@ parent:
 	jne failed_exec                                 ; child did not reach execve
 
 	xor r14, r14                                    ; initializing syscall counter in r14
-	mov r15, 1                                      ; start on a syscall entry stop
+	mov r15, -1                                     ; the first flip lands on the next entry stop
+	jmp traceLoop.displaySyscall                    ; print execve from this first stop
 
 ; each syscall gives two stops, one on entry and one on exit
 traceLoop:
@@ -93,9 +94,7 @@ traceLoop:
 .haveName:
 	lea rsi, [syscallMsg2]                          ; format string
 	lea rdi, [outBuf]                               ; destination
-	push r12                                        ; sprintf uses r12 as scratch
 	call sprintf
-	pop r12                                         ; restore the child pid
 
 ; print the formatted line
 	lea rdi, [outBuf]                               ; text to measure
@@ -103,10 +102,6 @@ traceLoop:
 	mov rdx, rax                                    ; bytes to write
 	lea rsi, [outBuf]                               ; text to write
 	call print
-
-; clear the buffer for the next line
-	lea rdi, [outBuf]                               ; buffer to clear
-	call clearMem
 
 	inc r14                                         ; increment syscall counter
 
