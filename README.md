@@ -4,9 +4,10 @@ A small tracer for Linux x64 written in Flat Assembler.
 
 ## Usage
 
-Install fasm and run
+Download from GitHub releases or install fasm and run
 
     $ fasm atrace.asm atrace
+    $ chmod +x atrace
 
 Run the tool passing the path of the ELF to trace as argument
 
